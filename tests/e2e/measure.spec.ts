@@ -209,7 +209,7 @@ test.describe("files", () => {
     await page.getByTestId("export-csv").click();
     const csv = await readFile((await (await download).path()) ?? "", "utf8");
     expect(csv).toContain(
-      `plan-1-100 - 1;Surfaces;Surface 1;Surface;;${area};0,00;${area};${perimeter}`,
+      `plan-1-100 - 1;Surfaces;Surface 1;Surface;;;${area};0,00;${area};${perimeter}`,
     );
   });
 });

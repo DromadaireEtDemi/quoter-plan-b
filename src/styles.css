@@ -726,3 +726,71 @@ select {
   border-top: 1px solid var(--border);
   padding-top: 12px;
 }
+
+/* Walls and openings */
+.group-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 6px 4px 30px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.group-height-field {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.group-height {
+  width: 56px;
+  text-align: right;
+}
+
+.openings {
+  margin: 4px 10px 0;
+}
+
+.openings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+}
+
+.opening-list {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.opening {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.opening-label {
+  width: 100%;
+}
+
+.opening-size {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+}
+
+.opening-size input {
+  width: 52px;
+  min-width: 0;
+  text-align: right;
+}
+
+.opening-size .opening-count {
+  width: 36px;
+}

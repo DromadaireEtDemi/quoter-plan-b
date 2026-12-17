@@ -59,6 +59,7 @@ const projectSchema = z.object({
       color: z.string(),
       kind: z.enum(["length", "area"]),
       visible: z.boolean(),
+      height: z.number().positive().optional(),
     }),
   ),
   measurements: z.array(
@@ -70,6 +71,17 @@ const projectSchema = z.object({
         groupId: id,
         label: z.string(),
         points: z.array(point).min(2),
+        openings: z
+          .array(
+            z.object({
+              id,
+              label: z.string(),
+              count: z.number().int().positive(),
+              width: z.number().positive(),
+              height: z.number().positive(),
+            }),
+          )
+          .optional(),
       }),
       z.object({
         id,

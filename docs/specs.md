@@ -90,7 +90,7 @@ Critères d'acceptation numérotés ; chacun a au moins un test (unitaire pour l
 ## Lot 2
 
 - Facteur de pente sur surfaces et longueurs (vue plan ou élévation ; %, °, ratio).
-- Hauteur sur une mesure de longueur ⇒ surface de mur (longueur × hauteur), avec ouvertures (largeur × hauteur) retirées.
+- **Fait — surfaces de murs.** Un groupe de longueurs peut porter une hauteur de mur (bouton « + Mur », 2,50 m par défaut ; champ vide : longueurs simples). Chaque longueur du groupe donne alors une surface brute (longueur × hauteur), moins ses ouvertures (nombre × largeur × hauteur ; préréglages porte 0,90 × 2,15 m et fenêtre 1,20 × 1,25 m), soit une surface nette jamais négative. Le total du groupe est en m² nets, le linéaire est rappelé à part. Export CSV : type « Mur », colonne Hauteur, ouvertures dans Déductions.
 - Ouvertures sur une longueur (portion de linéaire retirée).
 - Créer un périmètre à partir d'une surface.
 - Ajustement automatique (redresser les segments presque horizontaux ou verticaux).

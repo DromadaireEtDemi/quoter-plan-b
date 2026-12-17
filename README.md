@@ -7,6 +7,7 @@ Outil de métré sur plan, léger, pour Windows et macOS : ouvrez un plan PDF ou
 - **Plans** : PDF multi-pages, PNG, JPG, GIF, BMP, WebP ; ajout par le bouton ou par glisser-déposer ; rotation par quart de tour.
 - **Échelle par page** : par une cote connue (outil Échelle, `K`) ou par ratio pour un PDF (1:50, 1:100…) ; copie de l'échelle vers d'autres pages.
 - **Mesures** : distance (`D`), longueur en polyligne (`L`), surface en polygone (`A`), rectangle (`R`), déductions dans une surface (`S`).
+- **Murs** : groupe « Mur » avec une hauteur ; chaque longueur donne sa surface de mur, moins les portes et fenêtres saisies (nombre × largeur × hauteur).
 - **Aides au tracé** : ortho 0/45/90° (`F8`, ou Maj maintenu), accrochage aux sommets existants (Alt maintenu pour l'ignorer).
 - **Édition** : déplacer une mesure ou ses sommets, double-clic sur un bord pour ajouter un sommet, `Suppr` pour retirer un sommet ou la mesure, annuler / rétablir.
 - **Résultats** : groupes colorés, étiquettes par mesure, bulles sur le plan (`M`), totaux par groupe et par page, unités m / cm / mm.

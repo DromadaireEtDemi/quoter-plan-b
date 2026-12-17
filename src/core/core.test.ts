@@ -151,7 +151,7 @@ describe("measurement values and report", () => {
   it("returns null values without a scale", () => {
     const p = sampleProject();
     const values = measurementValues(p.measurements[2], p.pages[1]);
-    expect(values).toEqual({ kind: "length", length: null });
+    expect(values).toEqual({ kind: "length", length: null, wall: null });
   });
 
   it("totals groups and flags unscaled measurements", () => {
@@ -170,9 +170,9 @@ describe("measurement values and report", () => {
     expect(csv.startsWith("﻿")).toBe(true);
     const lines = csv.trim().split("\r\n");
     expect(lines[0]).toContain("Surface nette (m²)");
-    expect(lines).toContain("Page p1;Sols;Séjour;Surface;;50,00;1,00;49,00;30,00");
-    expect(lines).toContain("Page p1;Murs;Longueur 1;Longueur;5,00;;;;");
-    expect(lines).toContain(";Murs;2;Longueur;5,00;;;;1");
+    expect(lines).toContain("Page p1;Sols;Séjour;Surface;;;50,00;1,00;49,00;30,00");
+    expect(lines).toContain("Page p1;Murs;Longueur 1;Longueur;5,00;;;;;");
+    expect(lines).toContain(";Murs;2;Longueur;5,00;;;;;1");
   });
 });
 

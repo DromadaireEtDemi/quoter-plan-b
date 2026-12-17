@@ -5,6 +5,7 @@ import {
   type MeasureKind,
   type Measurement,
   minPoints,
+  type Opening,
   type Page,
   type PageScale,
   type Project,
@@ -34,7 +35,11 @@ export function nextGroupColor(project: Project): string {
 }
 
 export function defaultGroupName(project: Project, kind: MeasureKind): string {
-  const base = kind === "area" ? "Surfaces" : "Longueurs";
+  return uniqueGroupName(project, kind === "area" ? "Surfaces" : "Longueurs");
+}
+
+/** `base`, or `base 2`, `base 3`… when the name is taken. */
+export function uniqueGroupName(project: Project, base: string): string {
   const names = new Set(project.groups.map((g) => g.name));
   if (!names.has(base)) return base;
   let n = 2;
@@ -49,6 +54,17 @@ export function createGroup(project: Project, kind: MeasureKind, name?: string):
     color: nextGroupColor(project),
     kind,
     visible: true,
+  };
+}
+
+/** Usual ceiling height of a dwelling, in meters. */
+export const DEFAULT_WALL_HEIGHT = 2.5;
+
+/** Length group whose measurements also give wall areas. */
+export function createWallGroup(project: Project): Group {
+  return {
+    ...createGroup(project, "length", uniqueGroupName(project, "Murs")),
+    height: DEFAULT_WALL_HEIGHT,
   };
 }
 
@@ -170,6 +186,24 @@ export function addDeduction(m: Measurement, ring: Point[]): Measurement {
 export function removeDeduction(m: Measurement, index: number): Measurement {
   if (m.kind !== "area") return m;
   return { ...m, deductions: m.deductions.filter((_, i) => i !== index) };
+}
+
+/** Typical openings, sizes in meters. */
+export const OPENING_PRESETS = {
+  door: { label: "Porte", width: 0.9, height: 2.15 },
+  window: { label: "Fenêtre", width: 1.2, height: 1.25 },
+} as const;
+
+export function createOpening(preset: Pick<Opening, "label" | "width" | "height">): Opening {
+  return { id: newId(), count: 1, ...preset };
+}
+
+/** Applies `update` to the openings of a length measurement; areas are left as they are. */
+export function updateOpenings(
+  m: Measurement,
+  update: (openings: Opening[]) => Opening[],
+): Measurement {
+  return m.kind === "length" ? { ...m, openings: update(m.openings ?? []) } : m;
 }
 
 export function updatePage(

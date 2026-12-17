@@ -48,6 +48,20 @@ export interface Group {
   color: string;
   kind: MeasureKind;
   visible: boolean;
+  /**
+   * Wall height in meters, for length groups only: each length of the group then also
+   * gives a wall area (length x height, minus its openings).
+   */
+  height?: number;
+}
+
+/** Identical openings (doors, windows) deducted from a wall area; sizes in meters. */
+export interface Opening {
+  id: string;
+  label: string;
+  count: number;
+  width: number;
+  height: number;
 }
 
 interface MeasurementBase {
@@ -61,6 +75,8 @@ interface MeasurementBase {
 /** Open polyline (two points for a plain distance). */
 export interface LengthMeasurement extends MeasurementBase {
   kind: "length";
+  /** Deducted from the wall area when the group has a height. */
+  openings?: Opening[];
 }
 
 /** Closed polygon with optional deductions. */

@@ -1,4 +1,10 @@
-import { type MeasurementValues, measurementValues, primaryValue } from "./measure";
+import {
+  type MeasurementValues,
+  measurementValues,
+  primaryValue,
+  wallArea,
+  wallHeight,
+} from "./measure";
 import type { Group, Measurement, Page, Project } from "./model";
 import { formatNumber, fromMeters, fromSquareMeters } from "./units";
 
@@ -12,6 +18,8 @@ export interface MeasurementLine {
 export interface PageSection {
   page: Page;
   total: number | null;
+  /** Net wall area of a wall group, null otherwise or without a scale. */
+  wallArea: number | null;
   lines: MeasurementLine[];
 }
 
@@ -19,6 +27,8 @@ export interface PageSection {
 export interface GroupReport {
   group: Group;
   total: number;
+  /** Net wall area, square meters, for a length group with a height; null otherwise. */
+  wallArea: number | null;
   count: number;
   /** Measurements left out of the total because their page has no scale. */
   unscaledCount: number;
@@ -41,9 +51,11 @@ export function buildReport(project: Project): GroupReport[] {
     );
     const lines: MeasurementLine[] = members.map((measurement, i) => ({
       measurement,
-      values: measurementValues(measurement, pagesById.get(measurement.pageId)),
+      values: measurementValues(measurement, pagesById.get(measurement.pageId), group),
       index: i + 1,
     }));
+    const isWall = wallHeight(group) != null;
+    const sum = (values: (number | null)[]) => values.reduce<number>((a, v) => a + (v ?? 0), 0);
     const pages: PageSection[] = project.pages
       .map((page) => {
         const pageLines = lines.filter((l) => l.measurement.pageId === page.id);
@@ -52,13 +64,15 @@ export function buildReport(project: Project): GroupReport[] {
           page,
           lines: pageLines,
           total: page.scale ? scaled.reduce((a, b) => a + b, 0) : null,
+          wallArea: isWall && page.scale ? sum(pageLines.map((l) => wallArea(l.values))) : null,
         };
       })
       .filter((section) => section.lines.length > 0);
     const values = lines.map((l) => primaryValue(l.values));
     return {
       group,
-      total: values.reduce<number>((sum, v) => sum + (v ?? 0), 0),
+      total: sum(values),
+      wallArea: isWall ? sum(lines.map((l) => wallArea(l.values))) : null,
       count: lines.length,
       unscaledCount: values.filter((v) => v == null).length,
       pages,
@@ -90,6 +104,7 @@ export function reportToCsv(project: Project): string {
     "Mesure",
     "Type",
     `Longueur (${unit})`,
+    `Hauteur (${unit})`,
     `Surface brute (${unit}²)`,
     `Déductions (${unit}²)`,
     `Surface nette (${unit}²)`,
@@ -101,17 +116,32 @@ export function reportToCsv(project: Project): string {
     for (const section of groupReport.pages) {
       for (const line of section.lines) {
         const v = line.values;
-        rows.push([
-          section.page.name,
-          groupReport.group.name,
-          measurementTitle(line),
-          v.kind === "area" ? "Surface" : "Longueur",
-          v.kind === "length" ? num(v.length, false) : "",
-          v.kind === "area" ? num(v.grossArea, true) : "",
-          v.kind === "area" ? num(v.deductedArea, true) : "",
-          v.kind === "area" ? num(v.netArea, true) : "",
-          v.kind === "area" ? num(v.perimeter, false) : "",
-        ]);
+        const head = [section.page.name, groupReport.group.name, measurementTitle(line)];
+        if (v.kind === "area") {
+          rows.push([
+            ...head,
+            "Surface",
+            "",
+            "",
+            num(v.grossArea, true),
+            num(v.deductedArea, true),
+            num(v.netArea, true),
+            num(v.perimeter, false),
+          ]);
+        } else if (v.wall) {
+          rows.push([
+            ...head,
+            "Mur",
+            num(v.length, false),
+            num(v.wall.height, false),
+            num(v.wall.grossArea, true),
+            num(v.wall.openingsArea, true),
+            num(v.wall.netArea, true),
+            "",
+          ]);
+        } else {
+          rows.push([...head, "Longueur", num(v.length, false), "", "", "", "", ""]);
+        }
       }
     }
   }
@@ -122,6 +152,7 @@ export function reportToCsv(project: Project): string {
     "Nombre",
     "Type",
     `Longueur (${unit})`,
+    `Hauteur (${unit})`,
     "",
     "",
     `Surface nette (${unit}²)`,
@@ -129,15 +160,17 @@ export function reportToCsv(project: Project): string {
   ]);
   for (const g of report) {
     const isArea = g.group.kind === "area";
+    const height = wallHeight(g.group);
     rows.push([
       "",
       g.group.name,
       String(g.count),
-      isArea ? "Surface" : "Longueur",
+      isArea ? "Surface" : height == null ? "Longueur" : "Mur",
       isArea ? "" : num(g.total, false),
+      num(height, false),
       "",
       "",
-      isArea ? num(g.total, true) : "",
+      isArea ? num(g.total, true) : num(g.wallArea, true),
       g.unscaledCount ? String(g.unscaledCount) : "",
     ]);
   }

@@ -34,11 +34,13 @@ export const LabelsLayer = memo(function LabelsLayer({
       measurements.flatMap((m) => {
         const group = groups.get(m.groupId);
         if (!group?.visible) return [];
-        const values = measurementValues(m, page);
+        const values = measurementValues(m, page, group);
         const value =
-          values.kind === "length"
-            ? formatLength(values.length, display)
-            : formatArea(values.netArea, display);
+          values.kind === "area"
+            ? formatArea(values.netArea, display)
+            : values.wall
+              ? `${formatLength(values.length, display)} · ${formatArea(values.wall.netArea, display)}`
+              : formatLength(values.length, display);
         return [
           {
             id: m.id,

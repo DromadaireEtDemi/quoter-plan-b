@@ -1,21 +1,32 @@
 import { ChevronDown, ChevronRight, CircleAlert, Eye, EyeOff, Plus, Trash2, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { measurementValues } from "../core/measure";
-import type { Group, MeasureKind } from "../core/model";
+import type { Group, LengthMeasurement, MeasureKind, Opening } from "../core/model";
 import {
   addGroup,
   createGroup,
+  createOpening,
+  createWallGroup,
   moveToGroup,
+  OPENING_PRESETS,
   removeDeduction,
   removeGroup,
   updateGroup,
   updateMeasurement,
+  updateOpenings,
 } from "../core/ops";
 import { buildReport, measurementTitle } from "../core/report";
-import { formatArea, formatLength } from "../core/units";
+import {
+  type DisplaySettings,
+  formatArea,
+  formatLength,
+  fromMeters,
+  toMeters,
+} from "../core/units";
 import { platform } from "../platform";
 import { deleteSelection, goToMeasurement } from "../state/commands";
 import { useEditor } from "../state/store";
+import { DecimalInput } from "./DecimalInput";
 
 export function SidePanel() {
   return (
@@ -32,7 +43,9 @@ function SelectionSection() {
   const measurement = project.measurements.find((m) => m.id === selection?.measurementId);
   if (!measurement) return null;
   const page = project.pages.find((p) => p.id === measurement.pageId);
-  const values = measurementValues(measurement, page);
+  const group = project.groups.find((g) => g.id === measurement.groupId);
+  const values = measurementValues(measurement, page, group);
+  const wall = values.kind === "length" ? values.wall : null;
   const d = project.display;
   const groups = project.groups.filter((g) => g.kind === measurement.kind);
   const commit = useEditor.getState().commit;
@@ -40,7 +53,7 @@ function SelectionSection() {
   return (
     <section className="panel-section" data-testid="selection">
       <div className="panel-header">
-        <h2>{measurement.kind === "area" ? "Surface" : "Longueur"}</h2>
+        <h2>{measurement.kind === "area" ? "Surface" : wall ? "Mur" : "Longueur"}</h2>
         <button
           type="button"
           className="icon-button"
@@ -89,8 +102,23 @@ function SelectionSection() {
           <>
             <dt>Longueur</dt>
             <dd data-testid="value-length">{formatLength(values.length, d)}</dd>
-            <dt>Segments</dt>
-            <dd>{measurement.points.length - 1}</dd>
+            {wall ? (
+              <>
+                <dt>Hauteur</dt>
+                <dd>{formatLength(wall.height, d)}</dd>
+                <dt>Surface brute</dt>
+                <dd data-testid="value-wall-gross">{formatArea(wall.grossArea, d)}</dd>
+                <dt>Ouvertures</dt>
+                <dd data-testid="value-openings">{formatArea(wall.openingsArea, d)}</dd>
+                <dt>Surface nette</dt>
+                <dd data-testid="value-wall-net">{formatArea(wall.netArea, d)}</dd>
+              </>
+            ) : (
+              <>
+                <dt>Segments</dt>
+                <dd>{measurement.points.length - 1}</dd>
+              </>
+            )}
           </>
         ) : (
           <>
@@ -129,8 +157,106 @@ function SelectionSection() {
           ))}
         </ul>
       )}
+      {wall && measurement.kind === "length" && (
+        <OpeningsEditor measurement={measurement} display={d} />
+      )}
       {!page?.scale && <p className="hint-warning">Page sans échelle : valeurs non calculées.</p>}
     </section>
+  );
+}
+
+/** Doors and windows deducted from a wall: count x width x height, in the display unit. */
+function OpeningsEditor({
+  measurement,
+  display,
+}: {
+  measurement: LengthMeasurement;
+  display: DisplaySettings;
+}) {
+  const unit = display.lengthUnit;
+  const openings = measurement.openings ?? [];
+  const change = (update: (openings: Opening[]) => Opening[]) =>
+    useEditor
+      .getState()
+      .commit((p) => updateMeasurement(p, measurement.id, (m) => updateOpenings(m, update)));
+  const patch = (id: string, values: Partial<Opening>) =>
+    change((list) => list.map((o) => (o.id === id ? { ...o, ...values } : o)));
+
+  return (
+    <div className="openings" data-testid="openings">
+      <div className="openings-header">
+        <span>Ouvertures</span>
+        <div className="header-actions">
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => change((list) => [...list, createOpening(OPENING_PRESETS.door)])}
+          >
+            <Plus size={14} /> Porte
+          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => change((list) => [...list, createOpening(OPENING_PRESETS.window)])}
+          >
+            <Plus size={14} /> Fenêtre
+          </button>
+        </div>
+      </div>
+      {openings.length === 0 ? (
+        <p className="hint">Portes et fenêtres à déduire de la surface du mur.</p>
+      ) : (
+        <ul className="opening-list">
+          {openings.map((o) => (
+            <li key={o.id} className="opening">
+              <input
+                key={`${o.id}-${o.label}`}
+                className="opening-label"
+                defaultValue={o.label}
+                aria-label="Nom de l'ouverture"
+                onBlur={(e) => {
+                  const label = e.target.value.trim();
+                  if (label !== o.label) patch(o.id, { label });
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") e.currentTarget.blur();
+                }}
+              />
+              <div className="opening-size">
+                <DecimalInput
+                  className="opening-count"
+                  value={o.count}
+                  integer
+                  title="Nombre"
+                  onCommit={(count) => count != null && patch(o.id, { count })}
+                />
+                <span>×</span>
+                <DecimalInput
+                  value={fromMeters(o.width, unit)}
+                  title={`Largeur (${unit})`}
+                  onCommit={(w) => w != null && patch(o.id, { width: toMeters(w, unit) })}
+                />
+                <span>×</span>
+                <DecimalInput
+                  value={fromMeters(o.height, unit)}
+                  title={`Hauteur (${unit})`}
+                  onCommit={(h) => h != null && patch(o.id, { height: toMeters(h, unit) })}
+                />
+                <span className="unit">{unit}</span>
+                <button
+                  type="button"
+                  className="icon-button"
+                  title="Retirer cette ouverture"
+                  onClick={() => change((list) => list.filter((x) => x.id !== o.id))}
+                >
+                  <X size={14} />
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 
@@ -156,6 +282,13 @@ function GroupsSection() {
         : `Supprimer le groupe « ${group.name} » ?`,
     );
     if (ok) useEditor.getState().commit((p) => removeGroup(p, group.id));
+  };
+
+  const addWalls = () => {
+    const state = useEditor.getState();
+    const group = createWallGroup(state.project);
+    state.commit((p) => addGroup(p, group));
+    state.setActiveGroup("length", group.id);
   };
 
   const toggleCollapsed = (id: string) => {
@@ -186,6 +319,14 @@ function GroupsSection() {
           >
             <Plus size={14} /> Longueur
           </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={addWalls}
+            title="Nouveau groupe de murs : longueur × hauteur, moins les ouvertures"
+          >
+            <Plus size={14} /> Mur
+          </button>
         </div>
       </div>
       {report.length === 0 && (
@@ -196,7 +337,13 @@ function GroupsSection() {
           const { group } = g;
           const isOpen = !collapsed.has(group.id);
           const isActive = activeGroup[group.kind] === group.id;
-          const total = group.kind === "area" ? formatArea(g.total, d) : formatLength(g.total, d);
+          const isWall = g.wallArea != null;
+          const total =
+            group.kind === "area"
+              ? formatArea(g.total, d)
+              : isWall
+                ? formatArea(g.wallArea, d)
+                : formatLength(g.total, d);
           return (
             <li
               key={group.id}
@@ -269,6 +416,30 @@ function GroupsSection() {
                   hors total.
                 </p>
               )}
+              {isOpen && group.kind === "length" && (
+                <div className="group-meta">
+                  <div className="group-height-field">
+                    Hauteur de mur
+                    <DecimalInput
+                      className="group-height"
+                      value={group.height == null ? null : fromMeters(group.height, d.lengthUnit)}
+                      allowEmpty
+                      placeholder="aucune"
+                      title="Hauteur de mur (vide : longueurs simples)"
+                      testId="group-height"
+                      onCommit={(h) =>
+                        useEditor.getState().commit((p) =>
+                          updateGroup(p, group.id, {
+                            height: h == null ? undefined : toMeters(h, d.lengthUnit),
+                          }),
+                        )
+                      }
+                    />
+                    {d.lengthUnit}
+                  </div>
+                  {isWall && <span>{formatLength(g.total, d)} linéaires</span>}
+                </div>
+              )}
               {isOpen &&
                 g.pages.map((section) => (
                   <div key={section.page.id} className="group-page">
@@ -279,7 +450,9 @@ function GroupsSection() {
                           ? "—"
                           : group.kind === "area"
                             ? formatArea(section.total, d)
-                            : formatLength(section.total, d)}
+                            : isWall
+                              ? formatArea(section.wallArea, d)
+                              : formatLength(section.total, d)}
                       </span>
                     </div>
                     <ul>
@@ -294,9 +467,11 @@ function GroupsSection() {
                             >
                               <span>{measurementTitle(line)}</span>
                               <span>
-                                {v.kind === "length"
-                                  ? formatLength(v.length, d)
-                                  : formatArea(v.netArea, d)}
+                                {v.kind === "area"
+                                  ? formatArea(v.netArea, d)
+                                  : v.wall
+                                    ? `${formatLength(v.length, d)} · ${formatArea(v.wall.netArea, d)}`
+                                    : formatLength(v.length, d)}
                               </span>
                             </button>
                           </li>
