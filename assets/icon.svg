@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <title>Quoter Plan B</title>
+  <rect x="64" y="64" width="896" height="896" rx="200" fill="#2563eb"/>
+  <path d="M250 220 H770 V500 H600 V720 H250 Z" fill="#ffffff" fill-opacity="0.2" stroke="#ffffff" stroke-width="48" stroke-linejoin="round"/>
+  <path d="M250 840 H770" stroke="#facc15" stroke-width="32" stroke-linecap="round"/>
+  <path d="M250 790 V890 M770 790 V890" stroke="#facc15" stroke-width="32" stroke-linecap="round"/>
+  <circle cx="250" cy="220" r="40" fill="#facc15"/>
+  <circle cx="770" cy="500" r="40" fill="#facc15"/>
+</svg>
