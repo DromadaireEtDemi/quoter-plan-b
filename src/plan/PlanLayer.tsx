@@ -154,6 +154,12 @@ function PdfLayer({ page, pdfPage, matrix, width, height }: PdfProps) {
           ctx.clip();
           ctx.drawImage(offscreen, 0, 0);
           ctx.restore();
+          // The new pixels and the CSS that places them must reach the same frame: waiting
+          // for React to restyle the canvas shows one frame of the new render still
+          // stretched like the previous one.
+          target.style.transform = cssMatrix(multiply(matrix, invert(matrix)));
+          target.style.width = `${width}px`;
+          target.style.height = `${height}px`;
           setRendered({ matrix, width, height });
         },
         () => undefined,
