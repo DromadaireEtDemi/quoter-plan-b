@@ -59,7 +59,7 @@ Le code métier ne dépend jamais de Tauri directement : il passe par `platform/
 | Besoin                      | Bibliothèque                                                               | Pourquoi                                                      |
 | --------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | Rendu PDF                   | `pdfjs-dist`                                                               | référence, maintenu par Mozilla                               |
-| Soustraction des déductions | `polygon-clipping`                                                         | booléens de polygones robustes (chevauchements, débordements) |
+| Soustraction des déductions | `polyclip-ts`                                                              | booléens de polygones robustes (chevauchements, débordements) |
 | Fichier projet (zip)        | `fflate`                                                                   | petit, rapide, sans dépendance                                |
 | État                        | `zustand` (+ historique annuler/rétablir maison sur instantanés immuables) | simple, sans boilerplate                                      |
 | Images TIFF (lot 2)         | `utif2`                                                                    | décodeur TIFF en JS                                           |
