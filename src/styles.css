@@ -415,6 +415,17 @@ select {
   stroke-width: 2;
 }
 
+.snap-marker.is-plan {
+  stroke: #ea580c;
+}
+
+.snap-segment {
+  stroke: #ea580c;
+  stroke-width: 3;
+  stroke-opacity: 0.45;
+  stroke-linecap: round;
+}
+
 .live-value {
   display: inline-block;
   background: rgb(31 35 41 / 85%);

@@ -17,8 +17,10 @@ import {
   translateMeasurement,
   updateMeasurement,
 } from "../core/ops";
+import { type PlanSnapKind, type SegmentSet, snapAlongRay, snapToSegments } from "../core/snap";
 import { formatArea, formatLength } from "../core/units";
 import { PlanLayer } from "../plan/PlanLayer";
+import { loadPlanSegments } from "../plan/planSegments";
 import { currentPage, type ToolId, useEditor } from "../state/store";
 import { LabelsLayer } from "./LabelsLayer";
 import { ShapesLayer } from "./ShapesLayer";
@@ -28,6 +30,11 @@ const SNAP_RADIUS = 10;
 const CLOSE_RADIUS = 10;
 const DRAG_THRESHOLD = 4;
 const EDGE_RADIUS = 8;
+/** Plan snapping reach, in screen pixels: corners, then any point of a line. */
+const PLAN_CORNER_RADIUS = 8;
+const PLAN_LINE_RADIUS = 6;
+/** Plan segments shorter than this on screen are ignored (hatching, small marks). */
+const PLAN_MIN_SEGMENT = 4;
 
 /** Tools defined by two points: the second click, or the end of a drag, finishes them. */
 const TWO_POINT_TOOLS: ReadonlySet<ToolId> = new Set(["distance", "rectangle", "calibrate"]);
@@ -43,6 +50,30 @@ interface Cursor {
   screen: Point;
   plan: Point;
   snapped: boolean;
+  /** What the point snapped to: a measurement vertex, or the plan's line work. */
+  snapKind?: "vertex" | PlanSnapKind;
+  /** Plan segments under the snapped point, for highlighting. */
+  segments?: number[];
+}
+
+/** Line work of a PDF page, loaded once plan snapping is on; null for images. */
+function usePlanSegments(page: Page, enabled: boolean): SegmentSet | null {
+  const [loaded, setLoaded] = useState<{ pageId: string; set: SegmentSet | null } | null>(null);
+  useEffect(() => {
+    if (!enabled) return;
+    let cancelled = false;
+    loadPlanSegments(page.documentId, page.pageIndex)
+      .then((set) => {
+        if (!cancelled) setLoaded({ pageId: page.id, set });
+      })
+      .catch(() => {
+        if (!cancelled) setLoaded({ pageId: page.id, set: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, page.id, page.documentId, page.pageIndex]);
+  return enabled && loaded?.pageId === page.id ? loaded.set : null;
 }
 
 type Drag =
@@ -110,6 +141,10 @@ function PageEditor({ page }: { page: Page }) {
   const selection = useEditor((s) => s.selection);
   const showLabels = useEditor((s) => s.showLabels);
   const deductionShape = useEditor((s) => s.deductionShape);
+  const snapPlan = useEditor((s) => s.snapPlan);
+  const planSegments = usePlanSegments(page, snapPlan);
+  const planSegmentsRef = useRef(planSegments);
+  planSegmentsRef.current = planSegments;
 
   const [draft, setDraftState] = useState<Draft | null>(null);
   const draftRef = useRef<Draft | null>(null);
@@ -207,13 +242,43 @@ function PageEditor({ page }: { page: Page }) {
         const pending = draftRef.current?.points ?? [];
         pending.slice(0, -1).forEach(consider);
         const snapped = best as Point | null;
-        if (snapped) return { screen: apply(m, snapped), plan: snapped, snapped: true };
+        if (snapped) {
+          return { screen: apply(m, snapped), plan: snapped, snapped: true, snapKind: "vertex" };
+        }
       }
-      let target = screen;
+      const inverse = invert(m);
+      const segments = state.snapPlan && !modifiers.altKey ? planSegmentsRef.current : null;
+      const pixel = 1 / Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+      const fromPlan = (hit: { point: Point; kind: PlanSnapKind; segments: number[] }): Cursor => ({
+        screen: apply(m, hit.point),
+        plan: hit.point,
+        snapped: true,
+        snapKind: hit.kind,
+        segments: hit.segments,
+      });
       if (reference && state.ortho !== modifiers.shiftKey) {
-        target = constrainAngle(apply(m, reference), screen);
+        const target = constrainAngle(apply(m, reference), screen);
+        const plan = apply(inverse, target);
+        const hit =
+          segments &&
+          snapAlongRay(
+            segments,
+            reference,
+            plan,
+            PLAN_CORNER_RADIUS * pixel,
+            PLAN_MIN_SEGMENT * pixel,
+          );
+        return hit ? fromPlan(hit) : { screen: target, plan, snapped: false };
       }
-      return { screen: target, plan: apply(invert(m), target), snapped: false };
+      const plan = apply(inverse, screen);
+      const hit =
+        segments &&
+        snapToSegments(segments, plan, {
+          cornerRadius: PLAN_CORNER_RADIUS * pixel,
+          lineRadius: PLAN_LINE_RADIUS * pixel,
+          minLength: PLAN_MIN_SEGMENT * pixel,
+        });
+      return hit ? fromPlan(hit) : { screen, plan, snapped: false };
     },
     [visibleMeasurements],
   );
@@ -620,6 +685,7 @@ function PageEditor({ page }: { page: Page }) {
           draft={draft}
           cursor={cursor}
           deductionShape={deductionShape}
+          planSegments={planSegments}
         />
       </div>
     </div>
@@ -634,6 +700,28 @@ interface OverlayProps {
   draft: Draft | null;
   cursor: Cursor | null;
   deductionShape: "polygon" | "rectangle";
+  planSegments: SegmentSet | null;
+}
+
+/** Snap marker by target: square for an end or vertex, cross for a crossing, diamond on a line. */
+function SnapMarker({ cursor }: { cursor: Cursor }) {
+  const { x, y } = cursor.screen;
+  const plan = cursor.snapKind !== "vertex";
+  const className = `snap-marker ${plan ? "is-plan" : ""}`;
+  if (cursor.snapKind === "intersection") {
+    return (
+      <path
+        className={className}
+        d={`M${x - 6} ${y - 6}L${x + 6} ${y + 6}M${x - 6} ${y + 6}L${x + 6} ${y - 6}`}
+      />
+    );
+  }
+  if (cursor.snapKind === "on") {
+    return (
+      <path className={className} d={`M${x} ${y - 7}L${x + 7} ${y}L${x} ${y + 7}L${x - 7} ${y}Z`} />
+    );
+  }
+  return <rect className={className} x={x - 7} y={y - 7} width={14} height={14} />;
 }
 
 /** Screen-space feedback: vertex handles, drawing preview, snap marker and live values. */
@@ -645,6 +733,7 @@ function OverlayLayer({
   draft,
   cursor,
   deductionShape,
+  planSegments,
 }: OverlayProps) {
   const display = useEditor((s) => s.project.display);
   const toScreen = (p: Point) => apply(matrix, p);
@@ -727,15 +816,15 @@ function OverlayLayer({
           }),
         )}
       {preview}
-      {cursor?.snapped && (
-        <rect
-          className="snap-marker"
-          x={cursor.screen.x - 7}
-          y={cursor.screen.y - 7}
-          width={14}
-          height={14}
-        />
-      )}
+      {cursor?.snapped &&
+        planSegments &&
+        cursor.segments?.map((i) => {
+          const s = planSegments.coords;
+          const a = toScreen({ x: s[4 * i], y: s[4 * i + 1] });
+          const b = toScreen({ x: s[4 * i + 2], y: s[4 * i + 3] });
+          return <line key={i} className="snap-segment" x1={a.x} y1={a.y} x2={b.x} y2={b.y} />;
+        })}
+      {cursor?.snapped && <SnapMarker cursor={cursor} />}
       {cursor && live && (
         <foreignObject x={cursor.screen.x + 14} y={cursor.screen.y + 14} width={260} height={32}>
           <div className="live-value">{live}</div>

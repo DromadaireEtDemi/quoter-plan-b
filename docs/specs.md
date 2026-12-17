@@ -45,6 +45,7 @@ Critères d'acceptation numérotés ; chacun a au moins un test (unitaire pour l
 - **CA11** Déduction : sur une surface sélectionnée, tracé d'une déduction en polygone ou en rectangle. Hachurée sur le plan. Résultats : surface brute, déductions, surface nette. Une déduction qui déborde ou en chevauche une autre n'est comptée qu'une fois.
 - **CA12** Ortho : Maj maintenu contraint le segment en cours à 0°, 45° ou 90° (repère de l'écran) ; une bascule (F8, barre d'état) l'active en permanence, Maj l'inverse alors.
 - **CA13** Accrochage aux sommets des mesures existantes de la page (rayon de 10 px à l'écran), indiqué visuellement ; bascule dans la barre d'état, Alt maintenu l'ignore.
+- **CA13 bis** Sur un PDF vectoriel, accrochage aux traits du plan (bascule « Plan », F9, active par défaut ; Alt maintenu l'ignore). Priorité : sommets des mesures, puis extrémités et intersections des traits (8 px), puis point le plus proche d'un trait (6 px). Les traits de moins de 4 px à l'écran (hachures, petits signes) sont ignorés. Avec l'ortho, le point se place à l'intersection de la direction contrainte avec un trait. Repère : carré pour une extrémité, croix pour une intersection, losange sur un trait, et trait visé surligné. Sans effet sur les images et les scans. Étude : `docs/analyse-accrochage.md`.
 
 ### Édition
 
@@ -78,6 +79,7 @@ Critères d'acceptation numérotés ; chacun a au moins un test (unitaire pour l
 | K                                 | Calibrer l'échelle                      |
 | M                                 | Afficher / masquer les bulles           |
 | F8                                | Ortho permanent                         |
+| F9                                | Accrochage aux traits du plan           |
 | Maj (maintenu)                    | Ortho temporaire                        |
 | Alt (maintenu)                    | Sans accrochage                         |
 | Entrée / double-clic / clic droit | Terminer le tracé                       |
@@ -103,4 +105,4 @@ Critères d'acceptation numérotés ; chacun a au moins un test (unitaire pour l
 
 ## Lot 3 (plus tard)
 
-Compteur, angle, arcs et cercles, accrochage sur le dessin vectoriel du PDF, unités impériales, DXF, vue d'ensemble miniature, luminosité/contraste, modèles de groupes.
+Compteur, angle, arcs et cercles, surface automatique en un clic (`docs/analyse-accrochage.md`), unités impériales, DXF, vue d'ensemble miniature, luminosité/contraste, modèles de groupes.

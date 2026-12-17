@@ -27,6 +27,8 @@ export interface Selection {
 
 const HISTORY_LIMIT = 200;
 
+export type ToggleFlag = "ortho" | "snap" | "snapPlan" | "showLabels";
+
 export interface EditorState {
   project: Project;
   /** Original plan files, by document id. Kept out of the undo history. */
@@ -45,6 +47,8 @@ export interface EditorState {
   activeGroup: Partial<Record<MeasureKind, string>>;
   ortho: boolean;
   snap: boolean;
+  /** Snapping to the line work of PDF plans. */
+  snapPlan: boolean;
   showLabels: boolean;
   deductionShape: "polygon" | "rectangle";
   /** Reference dimension waiting for its real length. */
@@ -77,7 +81,7 @@ export interface EditorState {
   setActiveGroup(kind: MeasureKind, groupId: string): void;
   /** Group that receives new measurements of `kind`, created when missing. */
   ensureGroup(project: Project, kind: MeasureKind): { project: Project; groupId: string };
-  toggle(flag: "ortho" | "snap" | "showLabels"): void;
+  toggle(flag: ToggleFlag): void;
   set(partial: Partial<EditorState>): void;
 }
 
@@ -109,6 +113,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   activeGroup: {},
   ortho: false,
   snap: true,
+  snapPlan: true,
   showLabels: true,
   deductionShape: "polygon",
   pendingCalibration: null,

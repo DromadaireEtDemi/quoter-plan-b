@@ -60,6 +60,8 @@ function useShortcuts() {
         state.toggle("showLabels");
       } else if (event.key === "F8") {
         state.toggle("ortho");
+      } else if (event.key === "F9") {
+        state.toggle("snapPlan");
       } else if (event.key === "Delete" || event.key === "Backspace") {
         deleteSelection();
       } else if (event.key === "Escape") {

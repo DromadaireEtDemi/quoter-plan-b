@@ -2,7 +2,7 @@ import type { Page, PlanDocument } from "../core/model";
 import { formatRatio, pdfRatioFromScale } from "../core/scale";
 import { formatNumber, LENGTH_UNITS, type LengthUnit } from "../core/units";
 import { unitZoom } from "../state/commands";
-import { currentPage, useEditor } from "../state/store";
+import { currentPage, type ToggleFlag, useEditor } from "../state/store";
 
 /** Short description of a page scale for the status bar. */
 export function describeScale(page: Page, doc: PlanDocument | undefined): string {
@@ -11,15 +11,7 @@ export function describeScale(page: Page, doc: PlanDocument | undefined): string
   return `1 px = ${formatNumber(page.scale.metersPerUnit * 1000, 2)} mm`;
 }
 
-function Toggle({
-  flag,
-  label,
-  title,
-}: {
-  flag: "ortho" | "snap" | "showLabels";
-  label: string;
-  title: string;
-}) {
+function Toggle({ flag, label, title }: { flag: ToggleFlag; label: string; title: string }) {
   const on = useEditor((s) => s[flag]);
   return (
     <button
@@ -64,6 +56,11 @@ export function StatusBar() {
         flag="snap"
         label="Accrochage"
         title="Accrocher aux sommets existants (Alt maintenu pour l'ignorer)"
+      />
+      <Toggle
+        flag="snapPlan"
+        label="Plan"
+        title="Accrocher aux traits du plan PDF : coins, intersections, traits (F9 ; Alt maintenu pour l'ignorer)"
       />
       <Toggle flag="showLabels" label="Bulles" title="Afficher les valeurs sur le plan (M)" />
       <span className="status-spacer" />
